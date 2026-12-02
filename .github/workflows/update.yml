@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-2.0
+# AI-generated (Claude)
+# Refreshes sites.geojson on the data branch from OpenStreetMap once a day.
+# It commits only when the dive sites have actually changed.
+name: Update dive sites
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Skip the check that refuses large drops in the site count"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the tests
+        run: python -m unittest discover tests
+
+      - name: Check out the data branch
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin data > /dev/null; then
+            git fetch --depth=1 origin data:refs/remotes/origin/data
+            git worktree add -B data data refs/remotes/origin/data
+          else
+            git worktree add --orphan -b data data
+          fi
+
+      - name: Fetch dive sites from OpenStreetMap
+        run: |
+          python scripts/update.py --out data/sites.geojson ${{ inputs.force && '--force' || '' }} | tee summary.txt
+
+      - name: Commit and push if anything changed
+        working-directory: data
+        run: |
+          git add sites.geojson
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "$(tail -n 1 ../summary.txt)"
+            git push origin data
+          fi

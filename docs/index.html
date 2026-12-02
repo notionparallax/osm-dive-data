@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0 -->
+<!-- AI-generated (Claude). Map of the dive sites in sites.geojson, for checking the data. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSM dive data</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root { --bar: #1f3b57; --text: #1a1a1a; --muted: #5c6670; --named: #1769aa; --unnamed: #8a8f94; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 14px system-ui, -apple-system, "Segoe UI", Arial, sans-serif; color: var(--text); background: #fff; }
+  header { background: var(--bar); color: #fff; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
+  header h1 { font-size: 16px; margin: 0; }
+  header .stat { opacity: .85; }
+  header a { color: #cfe3f7; }
+  #map { flex: 1; }
+  .legend { background: rgba(255,255,255,.92); padding: 6px 9px; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.3); line-height: 1.6; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .popup h2 { font-size: 14px; margin: 0 0 4px; }
+  .popup .muted { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .popup table { border-collapse: collapse; font-size: 12px; }
+  .popup td { padding: 1px 8px 1px 0; vertical-align: top; }
+  .popup td:first-child { color: var(--muted); white-space: nowrap; }
+  .error { padding: 16px; color: #a00; }
+</style>
+</head>
+<body>
+<header>
+  <h1>OSM dive data</h1>
+  <span class="stat" id="count">Loading…</span>
+  <span class="stat" id="updated"></span>
+  <span class="stat">Data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL</span>
+</header>
+<div id="map"></div>
+<script>
+// Where the data lives. On GitHub Pages this is the data branch of the same
+// repository; ?data=path overrides it for local testing.
+function dataUrl() {
+  const override = new URLSearchParams(location.search).get("data");
+  if (override) return override;
+  const owner = location.hostname.split(".")[0];
+  const repo = location.pathname.split("/").filter(Boolean)[0] || "osm-dive-data";
+  return `https://raw.githubusercontent.com/${owner}/${repo}/data/sites.geojson`;
+}
+
+// OSM tag values are untrusted, so everything shown is escaped.
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function popupHtml(feature) {
+  const tags = feature.properties.tags || {};
+  const [type, id] = feature.id.split("/");
+  const name = tags.name ? esc(tags.name) : "Unnamed dive site";
+  const rows = Object.entries(tags).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
+  const nameHint = tags.name ? "" : ` · <a href="https://www.openstreetmap.org/edit?${type}=${encodeURIComponent(id)}" target="_blank" rel="noopener">add a name</a>`;
+  return `<div class="popup"><h2>${name}</h2>
+    <div class="muted"><a href="https://www.openstreetmap.org/${type}/${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(feature.id)}</a>${nameHint}</div>
+    <table>${rows}</table></div>`;
+}
+
+const map = L.map("map", { preferCanvas: true, worldCopyJump: true }).setView([10, 20], 2);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+const legend = L.control({ position: "bottomleft" });
+legend.onAdd = () => {
+  const div = L.DomUtil.create("div", "legend");
+  div.innerHTML = '<div><span class="dot" style="background:var(--named)"></span>Named dive site</div>' +
+                  '<div><span class="dot" style="background:#fff;border:2px solid var(--unnamed);width:7px;height:7px"></span>Unnamed, waiting for a name</div>';
+  return div;
+};
+legend.addTo(map);
+
+fetch(dataUrl())
+  .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  .then(data => {
+    let unnamed = 0;
+    L.geoJSON(data, {
+      pointToLayer: (feature, latlng) => {
+        const named = !!(feature.properties.tags || {}).name;
+        if (!named) unnamed++;
+        return L.circleMarker(latlng, named
+          ? { radius: 5, weight: 1, color: "#fff", fillColor: "#1769aa", fillOpacity: 0.9 }
+          : { radius: 4, weight: 2, color: "#8a8f94", fillColor: "#fff", fillOpacity: 1 });
+      },
+      onEachFeature: (feature, layer) => layer.bindPopup(() => popupHtml(feature), { maxWidth: 360 })
+    }).addTo(map);
+    const n = data.features.length;
+    document.getElementById("count").textContent = `${n.toLocaleString("en")} dive sites, ${unnamed.toLocaleString("en")} without a name`;
+    if (data.osm_base) document.getElementById("updated").textContent = `OpenStreetMap data as of ${data.osm_base.slice(0, 10)}`;
+  })
+  .catch(err => {
+    document.getElementById("count").textContent = "";
+    const box = document.createElement("div");
+    box.className = "error";
+    box.textContent = `Could not load the dive sites: ${err.message}`;
+    document.body.insertBefore(box, document.getElementById("map"));
+  });
+</script>
+</body>
+</html>
