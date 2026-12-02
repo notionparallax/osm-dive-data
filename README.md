@@ -36,6 +36,24 @@ See [the tag's wiki page](https://wiki.openstreetmap.org/wiki/Tag:sport%3Dscuba_
 
 A GitHub Actions job runs once a day. It runs the tests, fetches the sites, and commits to the `data` branch only if something changed. It refuses to commit if the number of sites drops by more than 5% or 200, since that is more likely a fault than real news. A maintainer can override that from the Actions tab with the `force` option.
 
+### Running it by hand
+
+Open the [Actions tab](../../actions), choose **Update dive sites**, and click **Run workflow**. From a terminal in a clone of this repository, the [GitHub CLI](https://cli.github.com) does the same:
+
+```sh
+gh workflow run update.yml
+```
+
+If a run is refused because the site count dropped sharply, check that the drop is real, for example by looking at the area in OpenStreetMap. Then run it again with the safety check switched off. In the Actions tab, tick **Skip the check that refuses large drops in the site count** before clicking **Run workflow**. From a terminal:
+
+```sh
+gh workflow run update.yml -f force=true
+```
+
+The scheduled daily run never skips the check.
+
+### Running it locally
+
 To run it locally, with Python 3.10 or newer and nothing else to install:
 
 ```sh
