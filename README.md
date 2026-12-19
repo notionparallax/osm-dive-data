@@ -7,6 +7,7 @@ A daily extract of the dive sites in [OpenStreetMap](https://www.openstreetmap.o
 - **The data** is `sites.geojson` on the [`data` branch](../../tree/data).
 - **The map** at this repository's GitHub Pages site shows every site, for checking the data.
 - **Adding or correcting a site** happens in OpenStreetMap itself, not here. Changes arrive in the next daily update.
+- **Sites still to map** are dive sites from other sources, such as dive-sites.net, with no match in OpenStreetMap yet. They are `todo.geojson` on the [`todo` branch](../../tree/todo), never in `sites.geojson`. See [candidates](candidates/README.md).
 
 ## The file
 
@@ -36,6 +37,8 @@ See [the tag's wiki page](https://wiki.openstreetmap.org/wiki/Tag:sport%3Dscuba_
 
 A GitHub Actions job runs once a day. It runs the tests, fetches the sites, and commits to the `data` branch only if something changed. It refuses to commit if the number of sites drops by more than 5% or 200, since that is more likely a fault than real news. A maintainer can override that from the Actions tab with the `force` option.
 
+After that, the job lists the candidate sites that still aren't in OpenStreetMap, and commits the list to the `todo` branch, again only if it changed.
+
 ### Running it by hand
 
 Open the [Actions tab](../../actions), choose **Update dive sites**, and click **Run workflow**. From a terminal in a clone of this repository, the [GitHub CLI](https://cli.github.com) does the same:
@@ -59,6 +62,7 @@ To run it locally, with Python 3.10 or newer and nothing else to install:
 ```sh
 python -m unittest discover tests
 python scripts/update.py --out out/sites.geojson
+python scripts/match.py --sites out/sites.geojson --candidates candidates/dive-sites.net.json --skip candidates/skip.txt --out out/todo.geojson
 ```
 
 To view the map locally, serve the repository root and open `docs/index.html?data=../out/sites.geojson`:
@@ -70,5 +74,7 @@ python -m http.server
 ## Licences
 
 The data is © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Anyone using it must credit OpenStreetMap and keep derived databases under the same licence.
+
+The candidate sites in `candidates/`, and the `todo.geojson` built from them, come from dive-sites.net and are used with its owner's permission. They are not OpenStreetMap data.
 
 The code in this repository is under the GNU General Public License version 2, the same as Subsurface.

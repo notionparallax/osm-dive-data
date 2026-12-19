@@ -62,3 +62,33 @@ jobs:
             git commit -m "$(tail -n 1 ../summary.txt)"
             git push origin data
           fi
+
+      # Sites from other sources that OpenStreetMap doesn't have yet, for
+      # OSM-divespot to show as sites still to map. They go on their own
+      # branch, so nothing that fetches the data branch ever downloads them.
+      - name: Check out the todo branch
+        run: |
+          if git ls-remote --exit-code --heads origin todo > /dev/null; then
+            git fetch --depth=1 origin todo:refs/remotes/origin/todo
+            git worktree add -B todo todo refs/remotes/origin/todo
+          else
+            git worktree add --orphan -b todo todo
+          fi
+
+      - name: List the sites still to map
+        run: |
+          python scripts/match.py --sites data/sites.geojson \
+            --candidates candidates/dive-sites.net.json \
+            --skip candidates/skip.txt \
+            --out todo/todo.geojson | tee todo-summary.txt
+
+      - name: Commit and push the list if it changed
+        working-directory: todo
+        run: |
+          git add todo.geojson
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "$(tail -n 1 ../todo-summary.txt)"
+            git push origin todo
+          fi

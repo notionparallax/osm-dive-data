@@ -1,0 +1,4 @@
+# Candidate sites to leave off the list of sites still to map, by
+# dive-sites.net id, one per line. Say why after a #, for example:
+#
+# 2175942  # duplicate of 2175943, same reef
