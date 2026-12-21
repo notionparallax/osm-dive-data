@@ -15,6 +15,7 @@ Usage:
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -40,7 +41,52 @@ MAX_DROP_FRACTION = 0.05
 MAX_DROP_COUNT = 200
 
 TYPE_ORDER = {"node": 0, "way": 1, "relation": 2}
-BUSINESS_AMENITIES = {"dive_centre", "dive_center"}
+BUSINESS_AMENITIES = {
+    "dive_centre", "dive_center", "scuba_diving", "school", "sport_school",
+    "surf_school", "boat_rental", "restaurant", "cafe", "bar", "pub",
+    "food_court", "clubhouse",
+}
+LODGING = {"hotel", "guest_house", "hostel", "motel", "apartment", "chalet", "camp_site"}
+BUSINESS_LEISURE = {"resort", "beach_resort"}
+# Places where diving itself happens, so a building there may be the site.
+POOL_LEISURE = {"sports_centre", "swimming_pool", "water_park", "sports_hall", "fitness_centre"}
+POOL_BUILDINGS = {"sports_centre", "sports_hall"}
+# Tags that describe the water or the dive, not a business.
+SITE_KEYS = (
+    "natural", "historic", "seamark:type", "reef", "wreck:date_sunk", "depth",
+    "scuba_diving:maxdepth", "scuba_diving:mindepth", "scuba_diving:depth",
+    "scuba_diving:entry", "scuba_diving:type", "scuba_diving:difficulty",
+)
+
+_DIVE = r"(dive|diving|scuba|sub|subaqu\w*|tauch\w*|plong[eé]e|buceo|immersion[ei]|duik|dykk\w*|nurk\w*|mergulho|dalış|sukellus\w*)"
+_BIZ = (r"(cent(er|re|ro|rum)|shop|store|school|schule|academy|akademie|accademia|base|basis|"
+        r"station|club|klub|verein|resort|lodge|team|service|tours?|travel|safaris?|escuela|"
+        r"école|ecole|scuola|szkoła|merkezi|zentrum|sportzentrum)")
+# Names that say "a business": a dive word next to a business word in either
+# order, the usual compounds, lodging and company words, and "X Divers",
+# "Dive X", "X Diving" style shop names.
+BUSINESS_NAME = re.compile(
+    rf"\b{_DIVE}[\s\-]*{_BIZ}\b"
+    rf"|\b{_BIZ}\s+(de\s+|di\s+|d'|du\s+)?(la\s+)?{_DIVE}"
+    r"|\b(divecent(er|re)|diveclub|divebase|diveshop|tauchschule|tauchbasis|tauchcenter|"
+    r"tauchsport\w*|tauchclub|tauchklub|tauchverein|taucherhof|duikschool|duikcentrum|"
+    r"duikclub|duikteam|duikvereniging|dykkerklubb|dykkersenter|dykkerskole)\b"
+    r"|\b(beach\s*club|resort|hotel|hostel|guest\s*house|padi|ssi|naui|"
+    r"ltd|gmbh|inc|llc|sarl|srl|e\.\s?v|asd|association|federaci[oó]n|f[eé]d[eé]ration|"
+    r"cafe|café|restaurant)\b"
+    r"|\b\w*divers\b|^(dive|scuba)\s+\w+|\w+[\s\-]+(diving|dive|scuba|plong[eé]e|nurkowe|"
+    r"mergulho|buceo|tauchen)(\s+\w+)?$|\bwater\s*sports?\b|stowarzyszenie|\.com\b"
+    r"|дайв|водолаз|צלילה|ダイビング|다이빙|潜水|潛水",
+    re.IGNORECASE,
+)
+# Names that read as a dive, not a shop, even with one of the words above.
+SITE_NAME = re.compile(
+    r"\b(shore|night|wall|jetty|drift|wreck|reef|boat)\s+dive\b|dive\s*park"
+    r"|\b(fan|serpent)\s+dive\b|\s-\s+scuba\s+diving$|fosse"
+    r"|\b(scuba\s+)?div(e|ing)\s+(site|spot|point|area)s?\b|hausriff|house\s*reef"
+    r"|潛水區|潜水区|zona\s+de\s+buceo",
+    re.IGNORECASE,
+)
 
 
 def user_agent():
@@ -71,22 +117,47 @@ def sport_values(tags):
     return {v.strip() for v in tags.get("sport", "").split(";") if v.strip()}
 
 
+def looks_like_business(tags):
+    """Guess whether an element with no dive spot tag is a shop, club or hotel.
+
+    Used only for elements that are in the list because of sport=scuba_diving
+    alone. Business tags count, and so does a building that is not a pool.
+    A business-like name counts unless other tags or the name itself say
+    it is a place to dive.
+    """
+    if "shop" in tags or "club" in tags or "office" in tags or "craft" in tags:
+        return True
+    if (tags.get("amenity") in BUSINESS_AMENITIES or tags.get("tourism") in LODGING
+            or tags.get("leisure") in BUSINESS_LEISURE):
+        return True
+    if any(key in tags for key in SITE_KEYS):
+        return False
+    name = tags.get("name") or tags.get("name:en") or ""
+    if name and SITE_NAME.search(name):
+        return False
+    if name and BUSINESS_NAME.search(name):
+        return True
+    building = tags.get("building")
+    if building and building != "no":
+        return not (building in POOL_BUILDINGS or tags.get("leisure") in POOL_LEISURE
+                    or tags.get("tourism") == "aquarium")
+    return False
+
+
 def is_dive_site(tags):
     """Decide whether an OSM element belongs in the list.
 
     Anything with a dive spot tag is kept, even if it is also a business,
     because places like indoor dive centres are real dive sites. Otherwise,
-    elements whose sport includes scuba_diving are kept unless they are
-    a shop, a club, or a dive centre.
+    elements whose sport includes scuba_diving are kept unless they look
+    like a shop, a club, a hotel or a dive centre (see looks_like_business).
     """
     divespot = tags.get("scuba_diving:divespot")
     if divespot is not None:
         return divespot != "no"
     if "scuba_diving" not in sport_values(tags):
         return False
-    if tags.get("amenity") in BUSINESS_AMENITIES or "shop" in tags or "club" in tags:
-        return False
-    return True
+    return not looks_like_business(tags)
 
 
 def position(element):

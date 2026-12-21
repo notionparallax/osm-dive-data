@@ -29,7 +29,9 @@ The file's first line also carries the attribution, the licence, the time of the
 The daily job asks OpenStreetMap's [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) for everything tagged with `scuba_diving:divespot`, or with `scuba_diving` among its `sport` values. Then:
 
 - anything with `scuba_diving:divespot` is kept, unless the value is `no`, even if it is also a business;
-- anything else is kept unless it is a shop, a club, or a dive centre.
+- anything else is kept unless it looks like a business: a shop, club, office, school, hotel, resort or dive centre by its tags; a building that is not a pool or aquarium; or a name such as "X Dive Center", "X Divers", "Club de plongée X" or "Tauchbasis X". Tags that describe the water (`natural`, `historic`, depth, entry, type) and site-like names ("Shore Dive", "Hausriff") keep it in.
+
+If a real dive site is left out by these rules, tag it `scuba_diving:divespot=yes` in OpenStreetMap and it comes back on the next run.
 
 See [the tag's wiki page](https://wiki.openstreetmap.org/wiki/Tag:sport%3Dscuba_diving) for how dive sites are tagged.
 

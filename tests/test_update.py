@@ -43,6 +43,40 @@ class FilterTests(unittest.TestCase):
         self.assertFalse(update.is_dive_site({"sport": "scuba_diving", "amenity": "dive_centre"}))
         self.assertFalse(update.is_dive_site({"sport": "scuba_diving", "club": "sport"}))
 
+    def test_lodging_offices_and_schools_without_divespot_are_dropped(self):
+        for extra in ({"tourism": "hotel"}, {"office": "company"}, {"amenity": "school"},
+                      {"leisure": "resort"}, {"tourism": "guest_house"}):
+            with self.subTest(extra=extra):
+                self.assertFalse(update.is_dive_site({"sport": "scuba_diving", **extra}))
+
+    def test_buildings_without_divespot_are_dropped_unless_a_pool(self):
+        sport = {"sport": "scuba_diving"}
+        self.assertFalse(update.is_dive_site({**sport, "building": "yes", "name": "Dive-Tribe"}))
+        self.assertFalse(update.is_dive_site({**sport, "building": "yes"}))
+        self.assertTrue(update.is_dive_site({**sport, "building": "yes", "leisure": "sports_centre",
+                                             "name": "Nemo 33"}))
+        self.assertTrue(update.is_dive_site({**sport, "building": "sports_hall"}))
+        self.assertTrue(update.is_dive_site({**sport, "building": "yes", "tourism": "aquarium"}))
+
+    def test_business_names_without_divespot_are_dropped(self):
+        for name in ("Dive-Tribe Dive Center", "Club de plongée d'Agay", "Tauchbasis Stechlinsee",
+                     "Rainbow Divers", "Scuba Madeira", "Pisces Diving", "Duikteam Lith",
+                     "Centrum Nurkowe Ustka", "Дайвинг-центр Катран", "初島ダイビングセンター"):
+            with self.subTest(name=name):
+                self.assertFalse(update.is_dive_site({"sport": "scuba_diving", "name": name}))
+
+    def test_site_like_names_and_tags_are_kept(self):
+        for name in ("Pendennis Shore Dive", "Dive site", "Fosse de Plongée", "Ko Thian - Scuba Diving",
+                     "Hausriff Zabargad Beach Resort", "石朗潛水區", "Bar Reef", "Nemo 33"):
+            with self.subTest(name=name):
+                self.assertTrue(update.is_dive_site({"sport": "scuba_diving", "name": name}))
+        self.assertTrue(update.is_dive_site({"sport": "scuba_diving", "name": "Gili Divers Biorock",
+                                             "scuba_diving:type": "artificial"}))
+
+    def test_divespot_keeps_a_business_name(self):
+        self.assertTrue(update.is_dive_site({"scuba_diving:divespot": "yes",
+                                             "name": "Traunsee - Hotel Traunsee"}))
+
 
 class BuildTests(unittest.TestCase):
     """Converting a whole Overpass response."""
