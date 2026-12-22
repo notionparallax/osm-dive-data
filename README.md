@@ -22,7 +22,7 @@ A daily extract of the dive sites in [OpenStreetMap](https://www.openstreetmap.o
 - `properties.tags` holds every OpenStreetMap tag on the element, unchanged.
 - `version` and `timestamp` are the element's latest OpenStreetMap edit.
 
-The file's first line also carries the attribution, the licence, the time of the OpenStreetMap data (`osm_base`), and the number of sites (`count`).
+The file's first line also carries its short name (`source`, here `osm`, which starts the links Subsurface keeps to its sites), its name (`name`, which Subsurface shows for a source the user hasn't named), the attribution, the licence, the time of the OpenStreetMap data (`osm_base`), and the number of sites (`count`).
 
 ## What counts as a dive site
 

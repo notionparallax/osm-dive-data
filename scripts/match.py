@@ -269,6 +269,7 @@ def render(features, sites_osm_base):
     header = {
         "type": "FeatureCollection",
         "source": SOURCE,
+        "name": "Sites still to map in OpenStreetMap",
         "source_url": SOURCE_URL,
         "attribution": "Dive sites from dive-sites.net (divelogs.de), used with permission",
         "osm_base": sites_osm_base,

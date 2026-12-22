@@ -249,6 +249,8 @@ def render(features, osm_base):
     """Render the whole file: a header line, one feature per line, a footer."""
     header = {
         "type": "FeatureCollection",
+        "source": "osm",
+        "name": "OpenStreetMap",
         "attribution": "© OpenStreetMap contributors",
         "license": "ODbL-1.0",
         "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
